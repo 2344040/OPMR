@@ -6280,3 +6280,59 @@ function opmrRestoreBackup() {
   localStorage.setItem("opmr_teams_data_v2", localStorage.getItem(keys[i]));
   location.reload();
 }
+
+// ===== Протокол: подсветка полей суммы/штрафов + защита от колеса мыши =====
+(function () {
+  const style = document.createElement("style");
+  style.textContent = `
+#protocolForm input[type="number"]::-webkit-outer-spin-button,
+#protocolForm input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#protocolForm input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.proto-calc.proto-fld-sum { background-color: #f0fdf4 !important; border-color: #86efac !important; }
+.proto-calc.proto-fld-sum:focus { border-color: #22c55e !important; box-shadow: 0 0 0 .2rem rgba(34,197,94,.15) !important; }
+.proto-calc.proto-fld-pen { background-color: #fef2f2 !important; border-color: #fca5a5 !important; }
+.proto-calc.proto-fld-pen:focus { border-color: #ef4444 !important; box-shadow: 0 0 0 .2rem rgba(239,68,68,.15) !important; }
+.proto-color-legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: #64748b; margin: 0 0 .5rem; }
+.proto-legend-item { display: inline-flex; align-items: center; gap: .35rem; }
+.proto-legend-swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid #cbd5e1; background: #fff; display: inline-block; }
+.proto-legend-sum { background: #f0fdf4; border-color: #86efac; }
+.proto-legend-pen { background: #fef2f2; border-color: #fca5a5; }
+`;
+  document.head.appendChild(style);
+
+  function opmrDecorateProtocolFields() {
+    const form = document.getElementById("protocolForm");
+    if (!form) return;
+    form.querySelectorAll(".proto-calc[data-gi]").forEach((el) => {
+      el.classList.remove("proto-fld-sum", "proto-fld-pen");
+      const t = el.dataset.type || "int";
+      if (t === "bool" || t === "text" || t === "time") return; // справочные — без подсветки
+      if (el.dataset.penalty === "1") el.classList.add("proto-fld-pen");
+      else if (el.dataset.sum === "1") el.classList.add("proto-fld-sum");
+    });
+    if (!form.querySelector(".proto-color-legend")) {
+      const legend = document.createElement("div");
+      legend.className = "proto-color-legend";
+      legend.innerHTML =
+        '<span class="proto-legend-item"><span class="proto-legend-swatch proto-legend-sum"></span>входит в сумму</span>' +
+        '<span class="proto-legend-item"><span class="proto-legend-swatch proto-legend-pen"></span>штраф — вычитается</span>' +
+        '<span class="proto-legend-item"><span class="proto-legend-swatch"></span>справочное, не суммируется</span>';
+      form.prepend(legend);
+    }
+  }
+
+  const _opmrOrigRenderProto = renderProtocolForm;
+  renderProtocolForm = function (...a) {
+    const r = _opmrOrigRenderProto.apply(this, a);
+    opmrDecorateProtocolFields();
+    return r;
+  };
+
+  // Колесо мыши над активным числовым полем: снимаем фокус — значение не меняется, страница скроллится
+  document.addEventListener("wheel", (e) => {
+    const el = document.activeElement;
+    if (el && el.tagName === "INPUT" && el.type === "number" && e.target === el) el.blur();
+  }, { passive: true });
+
+  opmrDecorateProtocolFields(); // если протокол уже открыт при загрузке
+})();
