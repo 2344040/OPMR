@@ -1263,11 +1263,11 @@ async function fetchServerData(silent) {
 
 // Возврат на вкладку — только через защищённое слияние, без прямой подмены
 document.addEventListener("visibilitychange", () => {
-if (document.visibilityState !== "visible") return;
-if (protocolFormDirty || syncInFlight || opmrSyncRunning) return;
-if (Date.now() - opmrLastMergeCheck < 30000) return;
-opmrLastMergeCheck = Date.now();
-opmrStartupSync();
+  if (document.visibilityState !== "visible") return;
+  if (protocolFormDirty || syncInFlight || opmrSyncRunning) return;
+  if (Date.now() - opmrLastMergeCheck < 30000) return;
+  opmrLastMergeCheck = Date.now();
+  opmrStartupSync();
 });
 
 // * ===== 10. GITHUB: НАДЁЖНЫЙ КОММИТ (свежий sha, повторы, очередь) =====
@@ -1374,16 +1374,15 @@ async function syncNow() {
 }
 // Загрузка с сервера; silent-режим не чаще раза в 5 минут после собственного пуша
 
-
 async function pullFromGitHub(silent = false) {
-const server = await opmrFetchServerPayload(true);
-if (!server) {
-if (!silent) showToast("Не удалось загрузить с сервера", "error");
-return false;
-}
-const ok = await opmrMergeAgainstServer(server, {pull: true});
-if (ok && !silent) showToast(`Данные сверены с сервером: ${teamsData.length} команд`, "success");
-return ok;
+  const server = await opmrFetchServerPayload(true);
+  if (!server) {
+    if (!silent) showToast("Не удалось загрузить с сервера", "error");
+    return false;
+  }
+  const ok = await opmrMergeAgainstServer(server, {pull: true});
+  if (ok && !silent) showToast(`Данные сверены с сервером: ${teamsData.length} команд`, "success");
+  return ok;
 }
 
 // * ===== 11. ИНДИКАТОР СИНХРОНИЗАЦИИ: компактный чип в футере =====
@@ -4467,10 +4466,12 @@ function getScoreValue(team, group, col, gi, ci, attempt) {
   );
   const keys = base.filter((k) => k !== undefined && k !== null && k !== "").map((k) => k + suf);
   const read = (obj) => {
-    if (!obj || typeof obj !== "object") return "";
-    for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
-    return "";
-  };
+if (!obj || typeof obj !== "object") return "";
+// Канонический ключ авторитетен даже когда пуст: очистка не должна воскрешать старые алиасы
+if (col.id && obj["f:" + col.id + suf] !== undefined) return obj["f:" + col.id + suf] ?? "";
+for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
+return "";
+};
   let v = read(s);
   if (v === "" && s && s[group.key]) v = read(s[group.key]);
   if (v === "" && team[group.key]) v = read(team[group.key]);
@@ -5071,8 +5072,20 @@ function saveProtocol() {
         if (!el) return;
         const type = c.type || "int";
         const value = type === "bool" ? el.value : type === "time" ? formatTimeValue(el.value) : el.value;
-        if (c.id) scores["f:" + c.id + suf] = value;
-        scores[`${cg.title}::${c.full || c.title}` + suf] = value;
+        // Затираем ВСЕ ключи, которые может прочитать getScoreValue, чтобы очистка не «воскресала» из алиаса
+        [
+          c.id ? "f:" + c.id : null,
+          c.key,
+          c.full,
+          c.title,
+          `${gi}_${ci}`,
+          `${cg.key}_${ci}`,
+          `${cg.key}_${c.key}`,
+          `${cg.title}::${c.full || c.title}`,
+          `${cg.fullTitle || cg.title}::${c.full || c.title}`,
+        ]
+          .filter((k) => k !== undefined && k !== null && k !== "")
+          .forEach((k) => (scores[k + suf] = value));
       });
     }
   });
@@ -6238,28 +6251,32 @@ opmrApplyProtocolGuard();
   }
 })();
 
-
 // ===== Страховка: последние 8 снимков базы, восстановление в один клик =====
 (function () {
-const _sd = saveData;
-saveData = function (...a) {
-const r = _sd.apply(this, a);
-try {
-const snap = localStorage.getItem("opmr_teams_data_v2");
-const key = "opmr_auto_backup_" + Date.now();
-localStorage.setItem(key, snap);
-const keys = Object.keys(localStorage).filter((k) => k.startsWith("opmr_auto_backup_")).sort();
-while (keys.length > 8) localStorage.removeItem(keys.shift());
-} catch {}
-return r;
-};
+  const _sd = saveData;
+  saveData = function (...a) {
+    const r = _sd.apply(this, a);
+    try {
+      const snap = localStorage.getItem("opmr_teams_data_v2");
+      const key = "opmr_auto_backup_" + Date.now();
+      localStorage.setItem(key, snap);
+      const keys = Object.keys(localStorage)
+        .filter((k) => k.startsWith("opmr_auto_backup_"))
+        .sort();
+      while (keys.length > 8) localStorage.removeItem(keys.shift());
+    } catch {}
+    return r;
+  };
 })();
 function opmrRestoreBackup() {
-const keys = Object.keys(localStorage).filter((k) => k.startsWith("opmr_auto_backup_")).sort().reverse();
-if (!keys.length) return console.log("Бэкапов нет");
-keys.forEach((k, i) => console.log(i, new Date(Number(k.replace("opmr_auto_backup_", ""))).toLocaleString("ru-RU")));
-const i = parseInt(prompt("Номер снимка для восстановления (0 — самый свежий):", "0"), 10);
-if (isNaN(i) || !keys[i]) return;
-localStorage.setItem("opmr_teams_data_v2", localStorage.getItem(keys[i]));
-location.reload();
+  const keys = Object.keys(localStorage)
+    .filter((k) => k.startsWith("opmr_auto_backup_"))
+    .sort()
+    .reverse();
+  if (!keys.length) return console.log("Бэкапов нет");
+  keys.forEach((k, i) => console.log(i, new Date(Number(k.replace("opmr_auto_backup_", ""))).toLocaleString("ru-RU")));
+  const i = parseInt(prompt("Номер снимка для восстановления (0 — самый свежий):", "0"), 10);
+  if (isNaN(i) || !keys[i]) return;
+  localStorage.setItem("opmr_teams_data_v2", localStorage.getItem(keys[i]));
+  location.reload();
 }
