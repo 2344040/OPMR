@@ -5669,8 +5669,27 @@ function opmrDiffCount(a, b) {
   return n;
 }
 // ===== ТРЁХСТОРОННЕЕ СЛИЯНИЕ: base → local / server =====
+
+function opmrTeamTime(t) {
+  return Number(t && t.updatedAt) || 0;
+}
+
 function opmrComputeMerge(base, local, server) {
   const notes = [];
+  const baseTeams = base.teams || [];
+  const localTeams = local.teams || [];
+  const serverTeams = server.teams || [];
+
+  // Глобальная защита: серверный снимок старше базы (кеш raw) — не трогаем локальное
+  const maxTime = (arr) => arr.reduce((m, t) => Math.max(m, opmrTeamTime(t)), 0);
+  if (maxTime(serverTeams) < maxTime(baseTeams)) {
+    return {
+      merged: JSON.parse(JSON.stringify(local)),
+      conflicts: [],
+      notes: ["серверный снимок устарел (кеш) — оставлена локальная версия"],
+    };
+  }
+
   const merged = {};
   ["organizations", "apparatusClasses", "competitionSettings", "criteriaTemplates"].forEach((k) => {
     const b = JSON.stringify(base ? (base[k] ?? null) : null);
@@ -5683,20 +5702,20 @@ function opmrComputeMerge(base, local, server) {
       notes.push(`раздел «${k}» изменён с обеих сторон — оставлена локальная версия`);
     }
   });
-  const baseT = new Map((base.teams || []).map((t) => [t.id, t]));
-  const locT = new Map((local.teams || []).map((t) => [t.id, t]));
-  const srvT = new Map((server.teams || []).map((t) => [t.id, t]));
+
+  const baseT = new Map(baseTeams.map((t) => [t.id, t]));
+  const locT = new Map(localTeams.map((t) => [t.id, t]));
+  const srvT = new Map(serverTeams.map((t) => [t.id, t]));
   const mergedTeams = [];
   const conflicts = [];
-  (local.teams || []).forEach((lt) => {
+
+  localTeams.forEach((lt) => {
     const st = srvT.get(lt.id);
     const bt = baseT.get(lt.id);
     if (!st) {
       if (bt && opmrProtoSlice(lt) === opmrProtoSlice(bt)) return; // сервер удалил, локально не трогали
-      if (bt) {
-        conflicts.push({id: lt.id, localTeam: lt, serverTeam: null, kind: "deleted"});
-        mergedTeams.push(lt);
-      } else mergedTeams.push(lt); // новая локальная команда
+      if (bt) conflicts.push({id: lt.id, localTeam: lt, serverTeam: null, kind: "deleted"});
+      mergedTeams.push(lt);
       return;
     }
     const bs = bt ? opmrProtoSlice(bt) : null;
@@ -5704,6 +5723,13 @@ function opmrComputeMerge(base, local, server) {
     const ss = opmrProtoSlice(st);
     if (ls === ss) {
       mergedTeams.push(lt);
+      return;
+    }
+    // Защита от устаревшей серверной копии команды
+    const ltT = opmrTeamTime(lt), stT = opmrTeamTime(st), btT = opmrTeamTime(bt);
+    if (stT < Math.max(ltT, btT)) {
+      mergedTeams.push(lt);
+      notes.push(`«${lt.id}»: серверная копия устарела — оставлена локальная`);
       return;
     }
     if (bs !== null && ls === bs) {
@@ -5714,15 +5740,22 @@ function opmrComputeMerge(base, local, server) {
       mergedTeams.push(lt);
       return;
     } // правили только локально
+    // Правки с обеих сторон: если обе помечены временем — берём более свежую
+    if (ltT && stT && ltT !== stT) {
+      mergedTeams.push(ltT > stT ? lt : st);
+      notes.push(`«${lt.id}»: правки с обеих сторон — взята более свежая (${ltT > stT ? "локальная" : "серверная"})`);
+      return;
+    }
     conflicts.push({id: lt.id, localTeam: lt, serverTeam: st, kind: "proto"});
     mergedTeams.push(lt);
   });
-  (server.teams || []).forEach((st) => {
-    if (!locT.has(st.id)) mergedTeams.push(st); // появились на сервере — принимаем
+  serverTeams.forEach((st) => {
+    if (!locT.has(st.id)) mergedTeams.push(st);
   });
   merged.teams = mergedTeams;
   return {merged, conflicts, notes};
 }
+
 function opmrNeedsPush(merged, server) {
   const srvT = new Map((server.teams || []).map((t) => [t.id, t]));
   if (merged.teams.length !== (server.teams || []).length) return true;
@@ -5919,10 +5952,38 @@ document.addEventListener("visibilitychange", () => {
 });
 // ===== ПУНКТ 3: перед любой отправкой — сверка и слияние =====
 
+async function opmrFetchServerViaApi() {
+  const gh = getGitHubSettings();
+  if (!gh || !gh.owner || !gh.repo || !gh.token) return null;
+  try {
+    const url = `https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/data/teams.json?ref=${gh.branch || "main"}&ts=${Date.now()}`;
+    const res = await fetch(url, {
+      headers: {Authorization: `token ${gh.token}`, Accept: "application/vnd.github.v3+json"},
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const j = await res.json();
+    if (!j.content) return null;
+    return JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g, "")))));
+  } catch (e) {
+    console.warn("API-чтение сервера не удалось:", e);
+    return null;
+  }
+}
+
 async function opmrPrePushMerge() {
-  // ВРЕМЕННО ОТКЛЮЧЕНО: подтяжка с сервера перед пушем
-  // чтобы не затирать локальные изменения при быстром переключении между командами
-  return true;
+  const gh = getGitHubSettings();
+  if (!gh || !gh.owner || !gh.repo || !gh.token) {
+    showToast("Для отправки изменений настройте GitHub (нужен токен с правом записи)", "error");
+    openGitHubSettings();
+    return false;
+  }
+  const server = await opmrFetchServerViaApi();
+  if (!server)
+    return confirm(
+      "Не удалось получить свежие данные с сервера.\nОтправить без сверки — возможны перезаписи чужих правок?\n\nОК — отправить, Отмена — прервать.",
+    );
+  return opmrMergeAgainstServer(server, {prePush: true});
 }
 
 const _opmrJsOrigCommit = commitToGitHub;
@@ -6142,3 +6203,24 @@ saveProtocol = function (...a) {
 isAdmin = opmrGetRole() === "admin";
 renderHeaderButtons();
 opmrApplyProtocolGuard();
+
+
+// ===== Метки времени: каждая правка протокола помечается updatedAt =====
+(function () {
+  const stamp = () => {
+    const t = teamsData.find((x) => x.id === currentProtocolTeamId);opmrComputeMerge
+    if (t) t.updatedAt = Date.now();
+  };
+  const _sp = saveProtocol;
+  saveProtocol = async function (...a) {
+    stamp();
+    return _sp.apply(this, a);
+  };
+  if (typeof clearProtocol === "function") {
+    const _cp = clearProtocol;
+    clearProtocol = function (...a) {
+      stamp();
+      return _cp.apply(this, a);
+    };
+  }
+})();
