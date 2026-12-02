@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796217879797,
+    "savedAt": 1796220262256,
     "teams": 70
   },
   "organizations": [
@@ -1710,7 +1710,7 @@
                 "id": "fmwkr9smiv15zx",
                 "name": "Балл за время",
                 "short": "Б. времени",
-                "type": "decimal",
+                "type": "int",
                 "sum": true,
                 "penalty": false
               },
@@ -1743,8 +1743,8 @@
                 "name": "Соответв. ключи (балл)",
                 "short": "соотв. кл.",
                 "type": "int",
-                "sum": false,
-                "penalty": true
+                "sum": true,
+                "penalty": false
               },
               {
                 "id": "fmwkrdcohpewnr",
@@ -5847,13 +5847,13 @@
         "drawNumber": "1",
         "extraBonus": 0,
         "place": 0,
-        "totalScore": 77
+        "totalScore": 97
       },
       "teamName": "",
       "draw": "1",
       "extra": 0,
       "place": 0,
-      "updatedAt": 1796217380059
+      "updatedAt": 1796220261078
     },
     {
       "created": "10.11.2026",
