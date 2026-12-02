@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796228018305,
+    "savedAt": 1796228191046,
     "teams": 70
   },
   "organizations": [
@@ -14322,7 +14322,7 @@
       "applicationNumber": "2606390075",
       "teamName": "",
       "classId": "tnpa",
-      "updatedAt": 1796227401590,
+      "updatedAt": 1796228181821,
       "scores": {
         "f:fmwkr75ynorywo": "2",
         "fmwkr75ynorywo": "2",
@@ -14681,11 +14681,11 @@
         "Доп.::За внеконкурсное задание": "",
         "Доп. баллы::За внеконкурсное задание": ""
       },
-      "draw": "0",
+      "draw": "2",
       "extra": 0,
       "place": 9,
       "protocol": {
-        "drawNumber": "0",
+        "drawNumber": "2",
         "extraBonus": 0,
         "place": 9,
         "totalScore": 32
