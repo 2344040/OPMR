@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796208820510,
+    "savedAt": 1796208829569,
     "teams": 70
   },
   "organizations": [
@@ -10468,7 +10468,7 @@
       "applicationNumber": "2608299852",
       "classId": "bek",
       "teamName": "",
-      "updatedAt": 1796208801169,
+      "updatedAt": 1796208827698,
       "scores": {
         "f:fmwkoghud3aszz": "2",
         "През.::Понимание устройства и принципов работы": "2",
@@ -10515,11 +10515,11 @@
         "f:fmwkpofc38fjyn": "",
         "Доп.::За внеконкурсное задание": ""
       },
-      "draw": "1",
+      "draw": "2",
       "extra": 0,
       "place": 0,
       "protocol": {
-        "drawNumber": "1",
+        "drawNumber": "2",
         "extraBonus": 0,
         "place": 0,
         "totalScore": 5
