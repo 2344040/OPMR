@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796208829569,
+    "savedAt": 1796208842587,
     "teams": 70
   },
   "organizations": [
@@ -5727,9 +5727,9 @@
       "applicationNumber": "2588938595",
       "id": "014-2026-bek",
       "classId": "bek",
-      "place": 0,
+      "place": 4,
       "protocol": {
-        "place": 0,
+        "place": 4,
         "totalScore": 7,
         "drawNumber": "8",
         "extraBonus": 0
@@ -5897,13 +5897,13 @@
       "protocol": {
         "drawNumber": "5",
         "extraBonus": 0,
-        "place": 0,
+        "place": 4,
         "totalScore": 7
       },
       "teamName": "",
       "draw": "5",
       "extra": 0,
-      "place": 0,
+      "place": 4,
       "updatedAt": 1796208342678
     },
     {
@@ -6155,9 +6155,9 @@
         }
       ],
       "classId": "bek",
-      "place": 0,
+      "place": 3,
       "protocol": {
-        "place": 0,
+        "place": 3,
         "totalScore": 28,
         "drawNumber": "3",
         "extraBonus": 0
@@ -9615,11 +9615,11 @@
       },
       "draw": "6",
       "extra": 0,
-      "place": 0,
+      "place": 2,
       "protocol": {
         "drawNumber": "6",
         "extraBonus": 0,
-        "place": 0,
+        "place": 2,
         "totalScore": 35
       }
     },
@@ -9723,11 +9723,11 @@
       },
       "draw": "7",
       "extra": 0,
-      "place": 0,
+      "place": 4,
       "protocol": {
         "drawNumber": "7",
         "extraBonus": 0,
-        "place": 0,
+        "place": 4,
         "totalScore": 7
       }
     },
@@ -9960,11 +9960,11 @@
       },
       "draw": "4",
       "extra": 0,
-      "place": 0,
+      "place": 4,
       "protocol": {
         "drawNumber": "4",
         "extraBonus": 0,
-        "place": 0,
+        "place": 4,
         "totalScore": 7
       }
     },
@@ -10157,13 +10157,13 @@
       "protocol": {
         "drawNumber": "1",
         "extraBonus": 0,
-        "place": 0,
+        "place": 1,
         "totalScore": 38
       },
       "updatedAt": 1796208818434,
       "draw": "1",
       "extra": 0,
-      "place": 0
+      "place": 1
     },
     {
       "id": "020-2026-tnpa",
@@ -10517,11 +10517,11 @@
       },
       "draw": "2",
       "extra": 0,
-      "place": 0,
+      "place": 8,
       "protocol": {
         "drawNumber": "2",
         "extraBonus": 0,
-        "place": 0,
+        "place": 8,
         "totalScore": 5
       }
     }
