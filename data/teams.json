@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796217501008,
+    "savedAt": 1796217787359,
     "teams": 70
   },
   "organizations": [
@@ -5439,6 +5439,77 @@
           "extra": true
         }
       ]
+    },
+    {
+      "id": "lib1796217786293",
+      "name": "Конкурс Задание ТНПА  1 (7 крит. 2 попытки)",
+      "criteria": [
+        {
+          "section": "Конкурс Задание 1",
+          "sectionShort": "Конкурс",
+          "fields": [
+            {
+              "id": "fmwkr9smizw9li",
+              "name": "Время (сек)",
+              "short": "Время",
+              "type": "time",
+              "sum": true,
+              "penalty": false
+            },
+            {
+              "id": "fmwkr9smiv15zx",
+              "name": "Балл за время",
+              "short": "Б. времени",
+              "type": "decimal",
+              "sum": true,
+              "penalty": false
+            },
+            {
+              "id": "fmwkr9smi7mv3i",
+              "name": "Ключи (кол-во)",
+              "short": "Ключи (кол-во)",
+              "type": "int",
+              "sum": false,
+              "penalty": false
+            },
+            {
+              "id": "fmwkr9sminvk1p",
+              "name": "Ключи (балл)",
+              "short": "ключи",
+              "type": "int",
+              "sum": true,
+              "penalty": false
+            },
+            {
+              "id": "fmwkr9smig1bnh",
+              "name": "Соответв. ключи (кол-во)",
+              "short": "Соотв. кл.",
+              "type": "int",
+              "sum": false,
+              "penalty": false
+            },
+            {
+              "id": "fmwkr9smijhz6y",
+              "name": "Соответв. ключи (балл)",
+              "short": "соотв. кл.",
+              "type": "int",
+              "sum": false,
+              "penalty": true
+            },
+            {
+              "id": "fmwkrdcohpewnr",
+              "name": "Штрафные баллы",
+              "short": "",
+              "type": "int",
+              "sum": false,
+              "penalty": true
+            }
+          ],
+          "attempts": 2,
+          "multi": true
+        }
+      ],
+      "library": true
     }
   ],
   "teams": [
