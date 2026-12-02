@@ -3745,15 +3745,15 @@ function handleEditPageFileUpload(event) {
 
 async function loadDefaultData() {
   const hadLocal = loadData();
-  
+
   // Всегда проверяем сервер, даже если есть локальные данные
   const server = await opmrFetchServerPayload(true);
-  
+
   if (server) {
     const local = opmrLocalPayload();
     const base = opmrReadBase() || server;
-    const { merged, conflicts } = opmrComputeMerge(base, local, server);
-    
+    const { merged, conflicts, serverStale } = opmrComputeMerge(base, local, server);
+
     if (conflicts.length) {
       // Если есть конфликты — показываем модалку
       const choices = await opmrAskConflicts(conflicts);
@@ -3767,27 +3767,26 @@ async function loadDefaultData() {
         });
       }
     }
-    
+
     const needsPush = opmrNeedsPush(merged, server);
     const changed = opmrChangedVsLocal(merged, local);
-    opmrApplyMerged(merged, server, needsPush, changed);
-    
+    opmrApplyMerged(merged, server, needsPush, changed, serverStale);
+
     if (changed) {
       showToast("Загружены свежие данные с сервера", "success");
     }
   } else if (!hadLocal) {
     // Если нет ни localStorage, ни сервера — показываем ошибку
-    document.getElementById("teamsContainer").innerHTML =
-      `<div class="col-12 text-center text-muted py-5">
+    document.getElementById("teamsContainer").innerHTML = `<div class="col-12 text-center text-muted py-5">
         <i class="fas fa-exclamation-triangle fa-2x mb-2" style="color:#f59e0b"></i>
         <div>Не удалось загрузить данные.<br>Проверьте подключение к интернету.</div>
       </div>`;
   }
-  
+
   if (hadLocal && !localStorage.getItem("opmr_teams_data_v2")) {
     new bootstrap.Modal(document.getElementById("migrationModal")).show();
   }
-  
+
   renderTeams(teamsData);
   renderHeaderButtons();
   renderYearSwitcher();
@@ -5627,6 +5626,11 @@ function opmrProtoSlice(t) {
 }
 async function opmrFetchServerPayload(force) {
   if (!force && opmrPayloadCache.payload && Date.now() - opmrPayloadCache.ts < 15000) return opmrPayloadCache.payload;
+    const viaApi = await opmrFetchServerViaApi();
+  if (viaApi && Array.isArray(viaApi.teams)) {
+    opmrPayloadCache = {ts: Date.now(), payload: viaApi};
+    return viaApi;
+  }
   const urls = [];
   const gh = getGitHubSettings();
   if (gh && gh.owner && gh.repo)
@@ -5674,6 +5678,10 @@ function opmrTeamTime(t) {
   return Number(t && t.updatedAt) || 0;
 }
 
+function opmrPayloadTime(p) {
+  return Number(p && p.meta && p.meta.savedAt) || 0;
+}
+
 function opmrComputeMerge(base, local, server) {
   const notes = [];
   const baseTeams = base.teams || [];
@@ -5681,12 +5689,17 @@ function opmrComputeMerge(base, local, server) {
   const serverTeams = server.teams || [];
 
   // Глобальная защита: серверный снимок старше базы (кеш raw) — не трогаем локальное
+  const serverAt = opmrPayloadTime(server);
+  const baseAt = opmrPayloadTime(base);
   const maxTime = (arr) => arr.reduce((m, t) => Math.max(m, opmrTeamTime(t)), 0);
-  if (maxTime(serverTeams) < maxTime(baseTeams)) {
+  const serverStale =
+    (serverAt && baseAt && serverAt < baseAt) || maxTime(serverTeams) < maxTime(baseTeams);
+  if (serverStale) {
     return {
       merged: JSON.parse(JSON.stringify(local)),
       conflicts: [],
       notes: ["серверный снимок устарел (кеш) — оставлена локальная версия"],
+      serverStale: true,
     };
   }
 
@@ -5753,7 +5766,7 @@ function opmrComputeMerge(base, local, server) {
     if (!locT.has(st.id)) mergedTeams.push(st);
   });
   merged.teams = mergedTeams;
-  return {merged, conflicts, notes};
+  return {merged, conflicts, notes, serverStale: false};
 }
 
 function opmrNeedsPush(merged, server) {
@@ -5778,7 +5791,7 @@ function opmrChangedVsLocal(merged, local) {
     (k) => JSON.stringify(merged[k]) !== JSON.stringify(local[k]),
   );
 }
-function opmrApplyMerged(merged, server, needsPush, changed) {
+function opmrApplyMerged(merged, server, needsPush, changed, serverStale) {
   const prev = suppressDirty;
   suppressDirty = true;
   organizations = merged.organizations || [];
@@ -5789,7 +5802,7 @@ function opmrApplyMerged(merged, server, needsPush, changed) {
   teamsData = merged.teams || [];
   saveData();
   suppressDirty = prev;
-  opmrWriteBase(server);
+if (!serverStale) opmrWriteBase(server);
   pendingSync = needsPush;
   persistSyncState();
   updateSyncIndicator();
@@ -5899,7 +5912,7 @@ async function opmrMergeAgainstServer(server, opts = {}) {
   try {
     const local = opmrLocalPayload();
     const base = opmrReadBase() || server; // первый запуск: база = снимок сервера
-    const {merged, conflicts, notes} = opmrComputeMerge(base, local, server);
+    const {merged, conflicts, notes, serverStale} = opmrComputeMerge(base, local, server);
     if (conflicts.length) {
       const choices = await opmrAskConflicts(conflicts);
       if (!choices) {
@@ -5917,7 +5930,7 @@ async function opmrMergeAgainstServer(server, opts = {}) {
     }
     const needsPush = opmrNeedsPush(merged, server);
     const changed = opmrChangedVsLocal(merged, local);
-    opmrApplyMerged(merged, server, needsPush, changed);
+    opmrApplyMerged(merged, server, needsPush, changed, serverStale);
     if (notes.length) showToast(`Дополнительно: ${notes.join("; ")}`, "info");
     if (changed)
       showToast(
@@ -5991,7 +6004,8 @@ commitToGitHub = async function (...a) {
   const ok = await opmrPrePushMerge();
   if (!ok) return {success: false, message: "Отправка отменена: данные не сверены с сервером"};
   const res = await _opmrJsOrigCommit.apply(this, a);
-  if (res && res.success) opmrWriteBase(opmrLocalPayload()); // база = то, что уехало на сервер
+  if (res && res.success)
+  opmrWriteBase(Object.assign({}, opmrLocalPayload(), {meta: {savedAt: Date.now()}})); // база = то, что уехало на сервер, с меткой времени
   return res;
 };
 
@@ -6204,11 +6218,10 @@ isAdmin = opmrGetRole() === "admin";
 renderHeaderButtons();
 opmrApplyProtocolGuard();
 
-
 // ===== Метки времени: каждая правка протокола помечается updatedAt =====
 (function () {
   const stamp = () => {
-    const t = teamsData.find((x) => x.id === currentProtocolTeamId);opmrComputeMerge
+    const t = teamsData.find((x) => x.id === currentProtocolTeamId);
     if (t) t.updatedAt = Date.now();
   };
   const _sp = saveProtocol;
