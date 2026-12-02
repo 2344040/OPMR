@@ -3752,7 +3752,7 @@ async function loadDefaultData() {
   if (server) {
     const local = opmrLocalPayload();
     const base = opmrReadBase() || server;
-    const { merged, conflicts, serverStale } = opmrComputeMerge(base, local, server);
+    const {merged, conflicts, serverStale} = opmrComputeMerge(base, local, server);
 
     if (conflicts.length) {
       // Если есть конфликты — показываем модалку
@@ -5626,7 +5626,7 @@ function opmrProtoSlice(t) {
 }
 async function opmrFetchServerPayload(force) {
   if (!force && opmrPayloadCache.payload && Date.now() - opmrPayloadCache.ts < 15000) return opmrPayloadCache.payload;
-    const viaApi = await opmrFetchServerViaApi();
+  const viaApi = await opmrFetchServerViaApi();
   if (viaApi && Array.isArray(viaApi.teams)) {
     opmrPayloadCache = {ts: Date.now(), payload: viaApi};
     return viaApi;
@@ -5692,8 +5692,7 @@ function opmrComputeMerge(base, local, server) {
   const serverAt = opmrPayloadTime(server);
   const baseAt = opmrPayloadTime(base);
   const maxTime = (arr) => arr.reduce((m, t) => Math.max(m, opmrTeamTime(t)), 0);
-  const serverStale =
-    (serverAt && baseAt && serverAt < baseAt) || maxTime(serverTeams) < maxTime(baseTeams);
+  const serverStale = (serverAt && baseAt && serverAt + 2000 < baseAt) || maxTime(serverTeams) < maxTime(baseTeams);
   if (serverStale) {
     return {
       merged: JSON.parse(JSON.stringify(local)),
@@ -5739,7 +5738,9 @@ function opmrComputeMerge(base, local, server) {
       return;
     }
     // Защита от устаревшей серверной копии команды
-    const ltT = opmrTeamTime(lt), stT = opmrTeamTime(st), btT = opmrTeamTime(bt);
+    const ltT = opmrTeamTime(lt),
+      stT = opmrTeamTime(st),
+      btT = opmrTeamTime(bt);
     if (stT < Math.max(ltT, btT)) {
       mergedTeams.push(lt);
       notes.push(`«${lt.id}»: серверная копия устарела — оставлена локальная`);
@@ -5754,9 +5755,9 @@ function opmrComputeMerge(base, local, server) {
       return;
     } // правили только локально
     // Правки с обеих сторон: если обе помечены временем — берём более свежую
-    if (ltT && stT && ltT !== stT) {
-      mergedTeams.push(ltT > stT ? lt : st);
-      notes.push(`«${lt.id}»: правки с обеих сторон — взята более свежая (${ltT > stT ? "локальная" : "серверная"})`);
+    if (ltT && stT) {
+      mergedTeams.push(ltT >= stT ? lt : st);
+      notes.push(`«${lt.id}»: правки с обеих сторон — взята более свежая (${ltT >= stT ? "локальная" : "серверная"})`);
       return;
     }
     conflicts.push({id: lt.id, localTeam: lt, serverTeam: st, kind: "proto"});
@@ -5802,7 +5803,7 @@ function opmrApplyMerged(merged, server, needsPush, changed, serverStale) {
   teamsData = merged.teams || [];
   saveData();
   suppressDirty = prev;
-if (!serverStale) opmrWriteBase(server);
+  if (!serverStale) opmrWriteBase(server);
   pendingSync = needsPush;
   persistSyncState();
   updateSyncIndicator();
@@ -6005,7 +6006,7 @@ commitToGitHub = async function (...a) {
   if (!ok) return {success: false, message: "Отправка отменена: данные не сверены с сервером"};
   const res = await _opmrJsOrigCommit.apply(this, a);
   if (res && res.success)
-  opmrWriteBase(Object.assign({}, opmrLocalPayload(), {meta: {savedAt: Date.now()}})); // база = то, что уехало на сервер, с меткой времени
+    opmrWriteBase(Object.assign({}, opmrLocalPayload(), {meta: {savedAt: dataSavedAt || Date.now()}})); // база = ровно то, что уехало на сервер
   return res;
 };
 
