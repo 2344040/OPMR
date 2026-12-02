@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796217381407,
+    "savedAt": 1796217501008,
     "teams": 70
   },
   "organizations": [
@@ -1755,8 +1755,8 @@
                 "penalty": true
               }
             ],
-            "attempts": 1,
-            "multi": false
+            "attempts": 2,
+            "multi": true
           },
           {
             "section": "Конкурс Задание 2",
@@ -1851,8 +1851,8 @@
                 "penalty": true
               }
             ],
-            "attempts": 1,
-            "multi": false
+            "attempts": 2,
+            "multi": true
           },
           {
             "section": "Доп. баллы",
@@ -5721,7 +5721,7 @@
         "drawNumber": "1",
         "extraBonus": 0,
         "place": 0,
-        "totalScore": 77
+        "totalScore": 65
       },
       "teamName": "",
       "draw": "1",
