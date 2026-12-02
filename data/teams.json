@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796208803359,
+    "savedAt": 1796208820510,
     "teams": 70
   },
   "organizations": [
@@ -10155,13 +10155,13 @@
         "Доп.::За внеконкурсное задание": ""
       },
       "protocol": {
-        "drawNumber": "0",
+        "drawNumber": "1",
         "extraBonus": 0,
         "place": 0,
         "totalScore": 38
       },
-      "updatedAt": 1796208756140,
-      "draw": "0",
+      "updatedAt": 1796208818434,
+      "draw": "1",
       "extra": 0,
       "place": 0
     },
