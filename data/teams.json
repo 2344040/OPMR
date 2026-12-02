@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796217787359,
+    "savedAt": 1796217811938,
     "teams": 70
   },
   "organizations": [
@@ -5498,6 +5498,61 @@
             },
             {
               "id": "fmwkrdcohpewnr",
+              "name": "Штрафные баллы",
+              "short": "",
+              "type": "int",
+              "sum": false,
+              "penalty": true
+            }
+          ],
+          "attempts": 2,
+          "multi": true
+        }
+      ],
+      "library": true
+    },
+    {
+      "id": "lib1796217810502",
+      "name": "Конкурс Задание ТНПА 3 (5 крит., 2 попытки)",
+      "criteria": [
+        {
+          "section": "Конкурс Задание 3",
+          "sectionShort": "Конкурс",
+          "fields": [
+            {
+              "id": "fmwkrhnc1jdav6",
+              "name": "Время (сек)",
+              "short": "Время",
+              "type": "time",
+              "sum": true,
+              "penalty": false
+            },
+            {
+              "id": "fmwkrhnc1boogj",
+              "name": "Балл за время",
+              "short": "время",
+              "type": "int",
+              "sum": true,
+              "penalty": false
+            },
+            {
+              "id": "fmwkrhnc1nuilz",
+              "name": "Флаг (10/0 балл)",
+              "short": "флаг",
+              "type": "int",
+              "sum": true,
+              "penalty": false
+            },
+            {
+              "id": "fmwkrhnc1yugiu",
+              "name": "Фиксация (10/0 балл)",
+              "short": "фиксация",
+              "type": "int",
+              "sum": true,
+              "penalty": false
+            },
+            {
+              "id": "fmwkrhnc1cj5vi",
               "name": "Штрафные баллы",
               "short": "",
               "type": "int",
