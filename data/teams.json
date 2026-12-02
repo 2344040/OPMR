@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796219823153,
+    "savedAt": 1796219957297,
     "teams": 70
   },
   "organizations": [
@@ -5847,13 +5847,13 @@
         "drawNumber": "1",
         "extraBonus": 0,
         "place": 0,
-        "totalScore": 77
+        "totalScore": 97
       },
       "teamName": "",
       "draw": "1",
       "extra": 0,
       "place": 0,
-      "updatedAt": 1796217380059
+      "updatedAt": 1796219956117
     },
     {
       "created": "10.11.2026",
