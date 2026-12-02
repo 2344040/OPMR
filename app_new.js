@@ -1260,13 +1260,14 @@ async function fetchServerData(silent) {
   writeLocalStorage();
   return true;
 }
-// Автообновление при возврате на вкладку (не чаще раза в минуту)
+
+// Возврат на вкладку — только через защищённое слияние, без прямой подмены
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  if (Date.now() - _lastServerCheck < 60000) return;
-  fetchServerData(true).then((changed) => {
-    if (changed) refreshCurrentView();
-  });
+if (document.visibilityState !== "visible") return;
+if (protocolFormDirty || syncInFlight || opmrSyncRunning) return;
+if (Date.now() - opmrLastMergeCheck < 30000) return;
+opmrLastMergeCheck = Date.now();
+opmrStartupSync();
 });
 
 // * ===== 10. GITHUB: НАДЁЖНЫЙ КОММИТ (свежий sha, повторы, очередь) =====
@@ -1373,18 +1374,16 @@ async function syncNow() {
 }
 // Загрузка с сервера; silent-режим не чаще раза в 5 минут после собственного пуша
 
+
 async function pullFromGitHub(silent = false) {
-  const changed = await fetchServerData(silent);
-  if (changed) {
-    pendingSync = false;
-    lastSyncAt = Date.now();
-    persistSyncState();
-    updateSyncIndicator();
-    if (!silent) showToast(`Загружено с сервера: ${teamsData.length} команд`, "success");
-  } else if (!silent) {
-    showToast("Не удалось загрузить с сервера или данных новее нет", "error");
-  }
-  return changed;
+const server = await opmrFetchServerPayload(true);
+if (!server) {
+if (!silent) showToast("Не удалось загрузить с сервера", "error");
+return false;
+}
+const ok = await opmrMergeAgainstServer(server, {pull: true});
+if (ok && !silent) showToast(`Данные сверены с сервером: ${teamsData.length} команд`, "success");
+return ok;
 }
 
 // * ===== 11. ИНДИКАТОР СИНХРОНИЗАЦИИ: компактный чип в футере =====
@@ -6238,3 +6237,29 @@ opmrApplyProtocolGuard();
     };
   }
 })();
+
+
+// ===== Страховка: последние 8 снимков базы, восстановление в один клик =====
+(function () {
+const _sd = saveData;
+saveData = function (...a) {
+const r = _sd.apply(this, a);
+try {
+const snap = localStorage.getItem("opmr_teams_data_v2");
+const key = "opmr_auto_backup_" + Date.now();
+localStorage.setItem(key, snap);
+const keys = Object.keys(localStorage).filter((k) => k.startsWith("opmr_auto_backup_")).sort();
+while (keys.length > 8) localStorage.removeItem(keys.shift());
+} catch {}
+return r;
+};
+})();
+function opmrRestoreBackup() {
+const keys = Object.keys(localStorage).filter((k) => k.startsWith("opmr_auto_backup_")).sort().reverse();
+if (!keys.length) return console.log("Бэкапов нет");
+keys.forEach((k, i) => console.log(i, new Date(Number(k.replace("opmr_auto_backup_", ""))).toLocaleString("ru-RU")));
+const i = parseInt(prompt("Номер снимка для восстановления (0 — самый свежий):", "0"), 10);
+if (isNaN(i) || !keys[i]) return;
+localStorage.setItem("opmr_teams_data_v2", localStorage.getItem(keys[i]));
+location.reload();
+}
