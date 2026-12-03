@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796293586915,
+    "savedAt": 1796305479795,
     "teams": 70
   },
   "organizations": [
@@ -1600,7 +1600,10 @@
             "extra": true
           }
         ],
-        "name": "БЭК"
+        "name": "БЭК",
+        "locked": true,
+        "lockedAt": 1796305477590,
+        "lockedBy": "Судья"
       },
       "tnpa": {
         "date": "28.11.2026",
