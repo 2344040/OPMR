@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796293555706,
+    "savedAt": 1796293586915,
     "teams": 70
   },
   "organizations": [
@@ -6477,11 +6477,11 @@
       },
       "draw": "1",
       "extra": 0,
-      "place": 0,
+      "place": 2,
       "protocol": {
         "drawNumber": "1",
         "extraBonus": 0,
-        "place": 0,
+        "place": 2,
         "totalScore": 24
       }
     },
@@ -7497,11 +7497,11 @@
       },
       "draw": "4",
       "extra": 0,
-      "place": 0,
+      "place": 1,
       "protocol": {
         "drawNumber": "4",
         "extraBonus": 0,
-        "place": 0,
+        "place": 1,
         "totalScore": 26
       }
     },
@@ -8780,11 +8780,11 @@
       },
       "draw": "3",
       "extra": 0,
-      "place": 0,
+      "place": 3,
       "protocol": {
         "drawNumber": "3",
         "extraBonus": 0,
-        "place": 0,
+        "place": 3,
         "totalScore": 10
       }
     },
@@ -12885,11 +12885,11 @@
       },
       "draw": "2",
       "extra": 0,
-      "place": 0,
+      "place": 3,
       "protocol": {
         "drawNumber": "2",
         "extraBonus": 0,
-        "place": 0,
+        "place": 3,
         "totalScore": 10
       }
     },
