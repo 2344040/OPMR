@@ -6336,3 +6336,300 @@ function opmrRestoreBackup() {
 
   opmrDecorateProtocolFields(); // если протокол уже открыт при загрузке
 })();
+
+// * ============================================================
+// БЛОКИРОВКА ПРОТОКОЛОВ ПО КЛАССУ/ГОДУ (замочек)
+// Самодостаточный модуль — один раз в конец app_new.js
+// Хранение: competitionSettings[year][classId].locked / lockedAt / lockedBy
+// * ============================================================
+(function () {
+  const style = document.createElement("style");
+  style.textContent = `
+.opmr-lock-chip{display:inline-flex;align-items:center;gap:.4rem;font-size:.75rem;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;padding:.25rem .65rem;border-radius:999px;white-space:nowrap}
+.competition-class-card.opmr-locked .competition-class-header{background:#fffbeb;box-shadow:inset 3px 0 0 #f59e0b}
+.opmr-lock-btn{border:1px solid #cbd5e1;color:#475569;background:#fff}
+.opmr-lock-btn:hover{border-color:#d97706;color:#b45309;background:#fffbeb}
+.opmr-lock-btn.is-locked{border-color:#f59e0b;color:#92400e;background:#fef3c7}
+.opmr-lock-btn.is-locked:hover{background:#fde68a}
+.opmr-lock-bar{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;padding:.75rem 1rem;border-radius:12px;border:1px solid #e2e8f0;background:#f8fafc;margin-bottom:1rem}
+.opmr-lock-bar.is-locked{background:linear-gradient(135deg,#fffbeb,#fef3c7);border-color:#fcd34d}
+.opmr-lock-ico{width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;background:#e2e8f0;color:#475569;flex-shrink:0}
+.opmr-lock-bar.is-locked .opmr-lock-ico{background:#b45309;color:#fff}
+.opmr-lock-bar-text{display:flex;flex-direction:column;gap:.1rem;flex:1 1 auto;min-width:220px}
+.opmr-lock-bar-title{font-weight:700;font-size:.95rem;color:#0f172a}
+.opmr-lock-bar.is-locked .opmr-lock-bar-title{color:#92400e}
+.opmr-lock-bar-sub{font-size:.78rem;color:#64748b}
+.opmr-lock-action{border-radius:8px;font-weight:600;white-space:nowrap}
+.opmr-lock-action.is-lock{border:1px solid #d97706;color:#b45309;background:transparent}
+.opmr-lock-action.is-lock:hover{background:#fffbeb}
+.opmr-lock-action.is-unlock{background:#b45309;color:#fff;border:1px solid #b45309}
+.opmr-lock-action.is-unlock:hover{background:#92400e;border-color:#92400e;color:#fff}
+.opmr-lock-confirm-lock{background:#b45309;color:#fff;border:1px solid #b45309}
+.opmr-lock-confirm-lock:hover{background:#92400e;color:#fff}
+.opmr-lock-modal-meta{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem}
+.opmr-lock-modal-stats{font-size:.82rem;color:#64748b}
+#protocolForm.opmr-proto-locked input,#protocolForm.opmr-proto-locked select{opacity:.75}
+`;
+  document.head.appendChild(style);
+
+  const role = () => (typeof opmrGetRole === "function" ? opmrGetRole() : userRole || "viewer");
+  const canManage = () => role() !== "viewer";
+  const cfgOf = (y, cid) => (competitionSettings[y] || {})[cid];
+  const isLocked = (y, cid) => { const c = cfgOf(y, cid); return !!(c && c.locked); };
+  const fmt = (ts) => ts ? new Date(ts).toLocaleString("ru-RU", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "";
+  const classOfCurrentProtocol = () => {
+    const t = teamsData.find((x) => x.id === currentProtocolTeamId);
+    return t ? {year: t.year, cid: getTeamClassId(t)} : null;
+  };
+  const stats = (y, cid) => {
+    const list = teamsData.filter((t) => String(t.year) === String(y) && getTeamClassId(t) === cid);
+    return {total: list.length, filled: list.filter(teamHasScores).length};
+  };
+
+  // ===== Панель класса в таблице соревнований =====
+  function decorateCompetition() {
+    const page = document.getElementById("competitionPage");
+    if (!page || !page.classList.contains("active")) return;
+    page.querySelectorAll(".competition-class-card").forEach((card) => {
+      const calcBtn = card.querySelector('[onclick*="calculatePlacesForClass("]');
+      const m = calcBtn && (calcBtn.getAttribute("onclick") || "").match(/calculatePlacesForClass\(\s*'([^']+)'/);
+      if (!m) return;
+      const cid = m[1];
+      const locked = isLocked(currentYear, cid);
+      const cfg = cfgOf(currentYear, cid) || {};
+      card.classList.toggle("opmr-locked", locked);
+      const header = card.querySelector(".competition-class-header");
+      if (locked && header && !header.querySelector(".opmr-lock-chip")) {
+        const chip = document.createElement("span");
+        chip.className = "opmr-lock-chip";
+        chip.title = `Заблокирован ${fmt(cfg.lockedAt)}${cfg.lockedBy ? " · " + cfg.lockedBy : ""}`;
+        chip.innerHTML = '<i class="fas fa-lock"></i>Заблокирован';
+        header.insertBefore(chip, header.querySelector(".competition-class-count") || null);
+      }
+      const toolbar = card.querySelector(".competition-toolbar");
+      if (toolbar && !toolbar.querySelector(".opmr-lock-btn") && canManage()) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-sm comp-tool-btn opmr-lock-btn" + (locked ? " is-locked" : "");
+        b.innerHTML = locked ? '<i class="fas fa-lock-open me-1"></i>Разблокировать' : '<i class="fas fa-lock me-1"></i>Заблокировать';
+        b.title = locked ? "Снять блокировку протоколов класса (с подтверждением)" : "Закрыть протоколы класса от редактирования";
+        b.addEventListener("click", () => toggleLock(currentYear, cid));
+        toolbar.insertBefore(b, toolbar.firstChild);
+      }
+      if (calcBtn) {
+        calcBtn.disabled = locked;
+        calcBtn.title = locked ? "Класс заблокирован — расчёт мест недоступен" : "";
+      }
+    });
+  }
+  const _lockOrigRenderComp = renderCompetition;
+  renderCompetition = function (...a) {
+    const r = _lockOrigRenderComp.apply(this, a);
+    decorateCompetition();
+    return r;
+  };
+
+  // ===== Полоса состояния и защита формы протокола =====
+  function applyProtocolLockUI() {
+    const page = document.getElementById("protocolPage");
+    if (!page || !page.classList.contains("active")) return;
+    const content = document.getElementById("protocolContent");
+    const ctx = classOfCurrentProtocol();
+    if (!content || !ctx) return;
+    const locked = isLocked(ctx.year, ctx.cid);
+    const cfg = cfgOf(ctx.year, ctx.cid) || {};
+    const info = getClassInfo(ctx.cid);
+    let bar = content.querySelector(".opmr-lock-bar");
+    if (locked || canManage()) {
+      if (!bar) {
+        bar = document.createElement("div");
+        content.insertBefore(bar, content.firstChild);
+      }
+      const sig = [locked, canManage(), cfg.lockedAt || 0, ctx.year, ctx.cid].join("|");
+      if (bar.dataset.sig !== sig) {
+        bar.dataset.sig = sig;
+        bar.className = "opmr-lock-bar " + (locked ? "is-locked" : "is-open");
+        bar.innerHTML =
+          `<span class="opmr-lock-ico"><i class="fas fa-${locked ? "lock" : "lock-open"}"></i></span>` +
+          `<span class="opmr-lock-bar-text"><span class="opmr-lock-bar-title">${locked ? "Протокол заблокирован для редактирования" : "Редактирование протоколов открыто"}</span>` +
+          `<span class="opmr-lock-bar-sub">${escHtml(info.name)} · ${ctx.year}${locked ? ` · заблокирован ${fmt(cfg.lockedAt)}${cfg.lockedBy ? " · " + escHtml(cfg.lockedBy) : ""}` : " · после завершения судейства закройте класс замочком"}</span></span>`;
+        if (canManage()) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn btn-sm opmr-lock-action " + (locked ? "is-unlock" : "is-lock");
+          b.innerHTML = locked ? '<i class="fas fa-lock-open me-1"></i>Разблокировать…' : '<i class="fas fa-lock me-1"></i>Заблокировать класс';
+          b.addEventListener("click", () => toggleLock(ctx.year, ctx.cid));
+          bar.appendChild(b);
+        }
+      }
+    } else if (bar) bar.remove();
+    const form = document.getElementById("protocolForm");
+    if (!form) return;
+    form.classList.toggle("opmr-proto-locked", locked);
+    if (locked) form.querySelectorAll("input, select, textarea").forEach((el) => (el.disabled = true));
+    const btnBar = form.querySelector(".d-flex.gap-2.mt-3");
+    if (!btnBar) return;
+    const save = btnBar.querySelector('[onclick="saveProtocol()"]');
+    const clear = btnBar.querySelector('[onclick="clearProtocol()"]');
+    if (save && locked) save.style.display = "none";
+    if (clear) clear.style.display = locked || !canManage() ? "none" : "";
+    let note = btnBar.querySelector(".opmr-lock-note");
+    if (locked && canManage()) {
+      if (!note) {
+        note = document.createElement("div");
+        note.className = "alert alert-warning py-2 mb-0 w-100 opmr-lock-note";
+        btnBar.prepend(note);
+      }
+      note.innerHTML = '<i class="fas fa-lock me-2"></i>Изменение и очистка протокола закрыты блокировкой класса. Просмотр доступен; для правок снимите блокировку.';
+    } else if (note) note.remove();
+  }
+  const _lockOrigGuard = opmrApplyProtocolGuard;
+  opmrApplyProtocolGuard = function (...a) {
+    const r = _lockOrigGuard.apply(this, a);
+    applyProtocolLockUI();
+    return r;
+  };
+  const _lockOrigRenderProto = renderProtocolForm;
+  renderProtocolForm = function (...a) {
+    const r = _lockOrigRenderProto.apply(this, a);
+    applyProtocolLockUI();
+    return r;
+  };
+
+  // ===== Жёсткая защита функций =====
+  const _lockOrigSave = saveProtocol;
+  saveProtocol = function (...a) {
+    const ctx = classOfCurrentProtocol();
+    if (ctx && isLocked(ctx.year, ctx.cid)) {
+      showToast("Протокол заблокирован — сохранение недоступно. Снимите блокировку класса.", "error");
+      return;
+    }
+    return _lockOrigSave.apply(this, a);
+  };
+  const _lockOrigClear = clearProtocol;
+  clearProtocol = function (...a) {
+    if (!canManage()) { showToast("Недостаточно прав для очистки протокола", "error"); return; }
+    const ctx = classOfCurrentProtocol();
+    if (ctx && isLocked(ctx.year, ctx.cid)) { showToast("Протокол заблокирован — очистка недоступна", "error"); return; }
+    return _lockOrigClear.apply(this, a);
+  };
+  const _lockOrigCalcClass = calculatePlacesForClass;
+  calculatePlacesForClass = function (cid) {
+    if (isLocked(currentYear, cid)) {
+      showToast(`Класс «${getClassInfo(cid).name} · ${currentYear}» заблокирован — расчёт мест недоступен`, "error");
+      return;
+    }
+    return _lockOrigCalcClass.apply(this, arguments);
+  };
+  calculatePlaces = function () {
+    const yearSettings = competitionSettings[currentYear] || {};
+    const all = Object.keys(yearSettings).filter((id) => classTeamsOf(id).length);
+    const classes = all.filter((id) => !isLocked(currentYear, id));
+    const skipped = all.length - classes.length;
+    if (!classes.length) {
+      showToast(skipped ? "Все классы с командами заблокированы — расчёт мест недоступен" : `За ${currentYear} год нет команд ни в одном классе`, "error");
+      return;
+    }
+    if (!confirm(`Рассчитать места ${skipped ? "в незаблокированных классах" : "во всех классах"} за ${currentYear} год по сумме баллов?\nТекущие места будут перезаписаны.${skipped ? `\nЗаблокированные классы (${skipped}) будут пропущены.` : ""}`)) return;
+    let total = 0;
+    const map = readCompSortMap();
+    classes.forEach((id) => {
+      const teams = classTeamsOf(id);
+      if (!hasFilledScores(teams)) return;
+      total += assignPlaces(teams);
+      map[`${currentYear}:${id}`] = "total";
+    });
+    try { localStorage.setItem(COMP_SORT_KEY, JSON.stringify(map)); } catch {}
+    if (!total) { showToast("Нет заполненных протоколов — места не рассчитаны", "error"); return; }
+    afterPlacesUpdate(`Места рассчитаны: ${total} команд за ${currentYear} год${skipped ? ` · пропущено заблокированных классов: ${skipped}` : ""}`);
+  };
+
+  // ===== Модальное окно подтверждения =====
+  function ensureModal() {
+    let el = document.getElementById("opmrLockModal");
+    if (el) return el;
+    el = document.createElement("div");
+    el.className = "modal fade";
+    el.id = "opmrLockModal";
+    el.tabIndex = -1;
+    el.innerHTML = `<div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+<div class="modal-header"><h5 class="modal-title" id="opmrLockTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+<div class="modal-body" id="opmrLockBody"></div>
+<div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button><button type="button" class="btn" id="opmrLockConfirm"></button></div>
+</div></div>`;
+    document.body.appendChild(el);
+    return el;
+  }
+  function askLock(year, cid, lock) {
+    return new Promise((resolve) => {
+      const el = ensureModal();
+      const info = getClassInfo(cid);
+      const cfg = cfgOf(year, cid) || {};
+      const s = stats(year, cid);
+      const ctx = classOfCurrentProtocol();
+      const dirtyHere = lock && protocolFormDirty && ctx && String(ctx.year) === String(year) && ctx.cid === cid;
+      el.querySelector("#opmrLockTitle").innerHTML = lock
+        ? '<i class="fas fa-lock me-2" style="color:#b45309"></i>Заблокировать протоколы?'
+        : '<i class="fas fa-triangle-exclamation me-2 text-danger"></i>Снять блокировку?';
+      el.querySelector("#opmrLockBody").innerHTML =
+        `<div class="opmr-lock-modal-meta"><span class="badge category-badge ${info.color}">${escHtml(info.name)}</span><span class="badge bg-secondary">${year}</span><span class="opmr-lock-modal-stats">Команд: <strong>${s.total}</strong> · заполнено протоколов: <strong>${s.filled}</strong></span></div>` +
+        (lock
+          ? `<div class="alert alert-warning py-2 small mb-2"><i class="fas fa-lock me-2"></i><strong>После блокировки:</strong><ul class="mb-0 mt-1 ps-3"><li>ввод и изменение оценок, очистка протоколов и расчёт мест в классе будут закрыты;</li><li>просмотр и печать протоколов останутся доступны всем;</li><li>снять блокировку смогут судья и администратор — через подтверждение.</li></ul></div>`
+          : `<div class="alert alert-danger py-2 small mb-2"><i class="fas fa-triangle-exclamation me-2"></i><strong>Внимание!</strong> Протоколы класса были защищены от изменений${cfg.lockedAt ? ` (${fmt(cfg.lockedAt)}${cfg.lockedBy ? ", " + escHtml(cfg.lockedBy) : ""})` : ""}.<ul class="mb-0 mt-1 ps-3"><li>снова откроются редактирование и очистка оценок, пересчёт мест;</li><li>убедитесь, что правки согласованы с главной судейской коллегией.</li></ul></div>`) +
+        (dirtyHere ? '<div class="alert alert-secondary py-2 small mb-0"><i class="fas fa-pen-to-square me-2"></i>В открытом протоколе есть несохранённые изменения — при блокировке они будут отменены.</div>' : "");
+      const confirmBtn = el.querySelector("#opmrLockConfirm");
+      confirmBtn.className = "btn " + (lock ? "opmr-lock-confirm-lock" : "btn-danger");
+      confirmBtn.innerHTML = lock ? '<i class="fas fa-lock me-2"></i>Заблокировать' : '<i class="fas fa-lock-open me-2"></i>Снять блокировку';
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        confirmBtn.removeEventListener("click", onConfirm);
+        el.removeEventListener("hidden.bs.modal", onHidden);
+        const inst = bootstrap.Modal.getInstance(el);
+        if (inst) inst.hide();
+        resolve(val);
+      };
+      const onConfirm = () => finish(true);
+      const onHidden = () => finish(false);
+      confirmBtn.addEventListener("click", onConfirm);
+      el.addEventListener("hidden.bs.modal", onHidden, {once: true});
+      bootstrap.Modal.getOrCreateInstance(el).show();
+    });
+  }
+
+  // ===== Переключение замка =====
+  async function toggleLock(year, cid) {
+    if (!canManage()) { showToast("Блокировку может менять только судья или администратор", "error"); return; }
+    const cfg = cfgOf(year, cid);
+    if (!cfg) { showToast("Класс не участвует в этом году", "error"); return; }
+    const locked = !!cfg.locked;
+    const ok = await askLock(year, cid, !locked);
+    if (!ok) return;
+    const ctx = classOfCurrentProtocol();
+    if (!locked && protocolFormDirty && ctx && String(ctx.year) === String(year) && ctx.cid === cid) protocolFormDirty = false;
+    if (!locked) {
+      cfg.locked = true;
+      cfg.lockedAt = Date.now();
+      cfg.lockedBy = role() === "admin" ? "Администратор" : "Судья";
+    } else {
+      delete cfg.locked;
+      delete cfg.lockedAt;
+      delete cfg.lockedBy;
+    }
+    saveData();
+    refreshCurrentView();
+    updateSyncIndicator();
+    showToast(
+      !locked
+        ? `Протоколы «${getClassInfo(cid).name} · ${year}» заблокированы от редактирования`
+        : `Блокировка снята — редактирование протоколов «${getClassInfo(cid).name} · ${year}» открыто`,
+      "success",
+    );
+    const gh = getGitHubSettings();
+    if (gh?.owner && gh?.repo && gh?.token) commitToGitHub().then((r) => showToast(r.message, r.success ? "success" : "error"));
+  }
+
+  decorateCompetition();
+  applyProtocolLockUI();
+})();
