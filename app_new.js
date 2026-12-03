@@ -6695,3 +6695,39 @@ function opmrRestoreBackup() {
   decorateCompetition();
   applyProtocolLockUI();
 })();
+
+// ===== Шапка класса: горизонтальные отступы + счётчик команд после названия =====
+(function () {
+  const style = document.createElement("style");
+  style.textContent = `
+.competition-class-header{padding:.6rem 1rem .6rem 1.15rem;gap:.6rem;flex-wrap:wrap;row-gap:.45rem}
+.competition-class-header .group-header-left{flex:1 1 auto;min-width:0;flex-wrap:wrap;row-gap:.35rem}
+.competition-class-header .group-header-title{min-width:0}
+.competition-class-header .competition-class-count{margin-left:.9rem;flex-shrink:0;white-space:nowrap}
+.competition-class-header .group-date-badge{margin-left:auto;flex-shrink:0}
+.competition-class-header .opmr-lock-chip{flex-shrink:0}
+`;
+  document.head.appendChild(style);
+
+  function opmrFixClassHeader() {
+    const page = document.getElementById("competitionPage");
+    if (!page || !page.classList.contains("active")) return;
+    page.querySelectorAll(".competition-class-header").forEach((header) => {
+      const left = header.querySelector(".group-header-left");
+      const count = header.querySelector(".competition-class-count");
+      if (!left || !count || count.parentElement === left) return;
+      const title = left.querySelector(".group-header-title");
+      if (title) title.after(count);
+      else left.appendChild(count);
+    });
+  }
+
+  // Обёртка поверх модуля блокировки: сначала замок рисует чип, потом переносим счётчик
+  const _hdrOrigRenderComp = renderCompetition;
+  renderCompetition = function (...a) {
+    const r = _hdrOrigRenderComp.apply(this, a);
+    opmrFixClassHeader();
+    return r;
+  };
+  opmrFixClassHeader();
+})();
