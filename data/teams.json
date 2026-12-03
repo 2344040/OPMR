@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796305789575,
+    "savedAt": 1796305795946,
     "teams": 70
   },
   "organizations": [
@@ -2078,7 +2078,10 @@
             "extra": true
           }
         ],
-        "name": "АНПА"
+        "name": "АНПА",
+        "locked": true,
+        "lockedAt": 1796305793947,
+        "lockedBy": "Судья"
       }
     }
   },
