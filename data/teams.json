@@ -1,6 +1,6 @@
 {
   "meta": {
-    "savedAt": 1796305516782,
+    "savedAt": 1796305795946,
     "teams": 70
   },
   "organizations": [
@@ -1600,7 +1600,10 @@
             "extra": true
           }
         ],
-        "name": "БЭК"
+        "name": "БЭК",
+        "locked": true,
+        "lockedAt": 1796305781029,
+        "lockedBy": "Судья"
       },
       "tnpa": {
         "date": "28.11.2026",
@@ -1872,7 +1875,10 @@
             "extra": true
           }
         ],
-        "name": "ТНПА"
+        "name": "ТНПА",
+        "locked": true,
+        "lockedAt": 1796305787966,
+        "lockedBy": "Судья"
       },
       "anpa": {
         "date": "29.11.2026",
@@ -2072,7 +2078,10 @@
             "extra": true
           }
         ],
-        "name": "АНПА"
+        "name": "АНПА",
+        "locked": true,
+        "lockedAt": 1796305793947,
+        "lockedBy": "Судья"
       }
     }
   },
