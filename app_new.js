@@ -4466,12 +4466,12 @@ function getScoreValue(team, group, col, gi, ci, attempt) {
   );
   const keys = base.filter((k) => k !== undefined && k !== null && k !== "").map((k) => k + suf);
   const read = (obj) => {
-if (!obj || typeof obj !== "object") return "";
-// Канонический ключ авторитетен даже когда пуст: очистка не должна воскрешать старые алиасы
-if (col.id && obj["f:" + col.id + suf] !== undefined) return obj["f:" + col.id + suf] ?? "";
-for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
-return "";
-};
+    if (!obj || typeof obj !== "object") return "";
+    // Канонический ключ авторитетен даже когда пуст: очистка не должна воскрешать старые алиасы
+    if (col.id && obj["f:" + col.id + suf] !== undefined) return obj["f:" + col.id + suf] ?? "";
+    for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
+    return "";
+  };
   let v = read(s);
   if (v === "" && s && s[group.key]) v = read(s[group.key]);
   if (v === "" && team[group.key]) v = read(team[group.key]);
@@ -6329,10 +6329,14 @@ function opmrRestoreBackup() {
   };
 
   // Колесо мыши над активным числовым полем: снимаем фокус — значение не меняется, страница скроллится
-  document.addEventListener("wheel", (e) => {
-    const el = document.activeElement;
-    if (el && el.tagName === "INPUT" && el.type === "number" && e.target === el) el.blur();
-  }, { passive: true });
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      const el = document.activeElement;
+      if (el && el.tagName === "INPUT" && el.type === "number" && e.target === el) el.blur();
+    },
+    {passive: true},
+  );
 
   opmrDecorateProtocolFields(); // если протокол уже открыт при загрузке
 })();
@@ -6375,8 +6379,20 @@ function opmrRestoreBackup() {
   const role = () => (typeof opmrGetRole === "function" ? opmrGetRole() : userRole || "viewer");
   const canManage = () => role() !== "viewer";
   const cfgOf = (y, cid) => (competitionSettings[y] || {})[cid];
-  const isLocked = (y, cid) => { const c = cfgOf(y, cid); return !!(c && c.locked); };
-  const fmt = (ts) => ts ? new Date(ts).toLocaleString("ru-RU", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "";
+  const isLocked = (y, cid) => {
+    const c = cfgOf(y, cid);
+    return !!(c && c.locked);
+  };
+  const fmt = (ts) =>
+    ts
+      ? new Date(ts).toLocaleString("ru-RU", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
   const classOfCurrentProtocol = () => {
     const t = teamsData.find((x) => x.id === currentProtocolTeamId);
     return t ? {year: t.year, cid: getTeamClassId(t)} : null;
@@ -6411,10 +6427,18 @@ function opmrRestoreBackup() {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "btn btn-sm comp-tool-btn opmr-lock-btn" + (locked ? " is-locked" : "");
-        b.innerHTML = locked ? '<i class="fas fa-lock-open me-1"></i>Разблокировать' : '<i class="fas fa-lock me-1"></i>Заблокировать';
-        b.title = locked ? "Снять блокировку протоколов класса (с подтверждением)" : "Закрыть протоколы класса от редактирования";
+        b.innerHTML = locked
+          ? '<i class="fas fa-lock-open me-1"></i>Разблокировать'
+          : '<i class="fas fa-lock me-1"></i>Заблокировать';
+        b.title = locked
+          ? "Снять блокировку протоколов класса (с подтверждением)"
+          : "Закрыть протоколы класса от редактирования";
         b.addEventListener("click", () => toggleLock(currentYear, cid));
-        toolbar.insertBefore(b, toolbar.firstChild);
+        const printBtn = toolbar.querySelector('[onclick*="printCompetitionCard"]');
+        const hint = toolbar.querySelector(".competition-toolbar-hint");
+        if (printBtn) printBtn.after(b);
+        else if (hint) toolbar.insertBefore(b, hint);
+        else toolbar.appendChild(b);
       }
       if (calcBtn) {
         calcBtn.disabled = locked;
@@ -6457,7 +6481,9 @@ function opmrRestoreBackup() {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "btn btn-sm opmr-lock-action " + (locked ? "is-unlock" : "is-lock");
-          b.innerHTML = locked ? '<i class="fas fa-lock-open me-1"></i>Разблокировать…' : '<i class="fas fa-lock me-1"></i>Заблокировать класс';
+          b.innerHTML = locked
+            ? '<i class="fas fa-lock-open me-1"></i>Разблокировать…'
+            : '<i class="fas fa-lock me-1"></i>Заблокировать класс';
           b.addEventListener("click", () => toggleLock(ctx.year, ctx.cid));
           bar.appendChild(b);
         }
@@ -6480,7 +6506,8 @@ function opmrRestoreBackup() {
         note.className = "alert alert-warning py-2 mb-0 w-100 opmr-lock-note";
         btnBar.prepend(note);
       }
-      note.innerHTML = '<i class="fas fa-lock me-2"></i>Изменение и очистка протокола закрыты блокировкой класса. Просмотр доступен; для правок снимите блокировку.';
+      note.innerHTML =
+        '<i class="fas fa-lock me-2"></i>Изменение и очистка протокола закрыты блокировкой класса. Просмотр доступен; для правок снимите блокировку.';
     } else if (note) note.remove();
   }
   const _lockOrigGuard = opmrApplyProtocolGuard;
@@ -6508,9 +6535,15 @@ function opmrRestoreBackup() {
   };
   const _lockOrigClear = clearProtocol;
   clearProtocol = function (...a) {
-    if (!canManage()) { showToast("Недостаточно прав для очистки протокола", "error"); return; }
+    if (!canManage()) {
+      showToast("Недостаточно прав для очистки протокола", "error");
+      return;
+    }
     const ctx = classOfCurrentProtocol();
-    if (ctx && isLocked(ctx.year, ctx.cid)) { showToast("Протокол заблокирован — очистка недоступна", "error"); return; }
+    if (ctx && isLocked(ctx.year, ctx.cid)) {
+      showToast("Протокол заблокирован — очистка недоступна", "error");
+      return;
+    }
     return _lockOrigClear.apply(this, a);
   };
   const _lockOrigCalcClass = calculatePlacesForClass;
@@ -6527,10 +6560,20 @@ function opmrRestoreBackup() {
     const classes = all.filter((id) => !isLocked(currentYear, id));
     const skipped = all.length - classes.length;
     if (!classes.length) {
-      showToast(skipped ? "Все классы с командами заблокированы — расчёт мест недоступен" : `За ${currentYear} год нет команд ни в одном классе`, "error");
+      showToast(
+        skipped
+          ? "Все классы с командами заблокированы — расчёт мест недоступен"
+          : `За ${currentYear} год нет команд ни в одном классе`,
+        "error",
+      );
       return;
     }
-    if (!confirm(`Рассчитать места ${skipped ? "в незаблокированных классах" : "во всех классах"} за ${currentYear} год по сумме баллов?\nТекущие места будут перезаписаны.${skipped ? `\nЗаблокированные классы (${skipped}) будут пропущены.` : ""}`)) return;
+    if (
+      !confirm(
+        `Рассчитать места ${skipped ? "в незаблокированных классах" : "во всех классах"} за ${currentYear} год по сумме баллов?\nТекущие места будут перезаписаны.${skipped ? `\nЗаблокированные классы (${skipped}) будут пропущены.` : ""}`,
+      )
+    )
+      return;
     let total = 0;
     const map = readCompSortMap();
     classes.forEach((id) => {
@@ -6539,9 +6582,16 @@ function opmrRestoreBackup() {
       total += assignPlaces(teams);
       map[`${currentYear}:${id}`] = "total";
     });
-    try { localStorage.setItem(COMP_SORT_KEY, JSON.stringify(map)); } catch {}
-    if (!total) { showToast("Нет заполненных протоколов — места не рассчитаны", "error"); return; }
-    afterPlacesUpdate(`Места рассчитаны: ${total} команд за ${currentYear} год${skipped ? ` · пропущено заблокированных классов: ${skipped}` : ""}`);
+    try {
+      localStorage.setItem(COMP_SORT_KEY, JSON.stringify(map));
+    } catch {}
+    if (!total) {
+      showToast("Нет заполненных протоколов — места не рассчитаны", "error");
+      return;
+    }
+    afterPlacesUpdate(
+      `Места рассчитаны: ${total} команд за ${currentYear} год${skipped ? ` · пропущено заблокированных классов: ${skipped}` : ""}`,
+    );
   };
 
   // ===== Модальное окно подтверждения =====
@@ -6576,10 +6626,14 @@ function opmrRestoreBackup() {
         (lock
           ? `<div class="alert alert-warning py-2 small mb-2"><i class="fas fa-lock me-2"></i><strong>После блокировки:</strong><ul class="mb-0 mt-1 ps-3"><li>ввод и изменение оценок, очистка протоколов и расчёт мест в классе будут закрыты;</li><li>просмотр и печать протоколов останутся доступны всем;</li><li>снять блокировку смогут судья и администратор — через подтверждение.</li></ul></div>`
           : `<div class="alert alert-danger py-2 small mb-2"><i class="fas fa-triangle-exclamation me-2"></i><strong>Внимание!</strong> Протоколы класса были защищены от изменений${cfg.lockedAt ? ` (${fmt(cfg.lockedAt)}${cfg.lockedBy ? ", " + escHtml(cfg.lockedBy) : ""})` : ""}.<ul class="mb-0 mt-1 ps-3"><li>снова откроются редактирование и очистка оценок, пересчёт мест;</li><li>убедитесь, что правки согласованы с главной судейской коллегией.</li></ul></div>`) +
-        (dirtyHere ? '<div class="alert alert-secondary py-2 small mb-0"><i class="fas fa-pen-to-square me-2"></i>В открытом протоколе есть несохранённые изменения — при блокировке они будут отменены.</div>' : "");
+        (dirtyHere
+          ? '<div class="alert alert-secondary py-2 small mb-0"><i class="fas fa-pen-to-square me-2"></i>В открытом протоколе есть несохранённые изменения — при блокировке они будут отменены.</div>'
+          : "");
       const confirmBtn = el.querySelector("#opmrLockConfirm");
       confirmBtn.className = "btn " + (lock ? "opmr-lock-confirm-lock" : "btn-danger");
-      confirmBtn.innerHTML = lock ? '<i class="fas fa-lock me-2"></i>Заблокировать' : '<i class="fas fa-lock-open me-2"></i>Снять блокировку';
+      confirmBtn.innerHTML = lock
+        ? '<i class="fas fa-lock me-2"></i>Заблокировать'
+        : '<i class="fas fa-lock-open me-2"></i>Снять блокировку';
       let settled = false;
       const finish = (val) => {
         if (settled) return;
@@ -6600,14 +6654,21 @@ function opmrRestoreBackup() {
 
   // ===== Переключение замка =====
   async function toggleLock(year, cid) {
-    if (!canManage()) { showToast("Блокировку может менять только судья или администратор", "error"); return; }
+    if (!canManage()) {
+      showToast("Блокировку может менять только судья или администратор", "error");
+      return;
+    }
     const cfg = cfgOf(year, cid);
-    if (!cfg) { showToast("Класс не участвует в этом году", "error"); return; }
+    if (!cfg) {
+      showToast("Класс не участвует в этом году", "error");
+      return;
+    }
     const locked = !!cfg.locked;
     const ok = await askLock(year, cid, !locked);
     if (!ok) return;
     const ctx = classOfCurrentProtocol();
-    if (!locked && protocolFormDirty && ctx && String(ctx.year) === String(year) && ctx.cid === cid) protocolFormDirty = false;
+    if (!locked && protocolFormDirty && ctx && String(ctx.year) === String(year) && ctx.cid === cid)
+      protocolFormDirty = false;
     if (!locked) {
       cfg.locked = true;
       cfg.lockedAt = Date.now();
@@ -6627,7 +6688,8 @@ function opmrRestoreBackup() {
       "success",
     );
     const gh = getGitHubSettings();
-    if (gh?.owner && gh?.repo && gh?.token) commitToGitHub().then((r) => showToast(r.message, r.success ? "success" : "error"));
+    if (gh?.owner && gh?.repo && gh?.token)
+      commitToGitHub().then((r) => showToast(r.message, r.success ? "success" : "error"));
   }
 
   decorateCompetition();
